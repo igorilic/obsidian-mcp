@@ -52,6 +52,8 @@ npm install
 npm run build
 ```
 
+---
+
 ## Client Setup
 
 ### Claude Code (CLI)
@@ -92,22 +94,26 @@ After adding, restart Claude Code or run `/mcp` to reconnect.
 
 ### Claude Desktop
 
-Claude Desktop only supports stdio transport, so we use `mcp-remote` as a bridge for HTTP servers.
+Claude Desktop only supports stdio transport, so use `mcp-remote` as a bridge for HTTP servers.
 
-**Config location**: `~/Library/Application Support/Claude/claude_desktop_config.json` (macOS)
+**Config location:**
+- macOS: `~/Library/Application Support/Claude/claude_desktop_config.json`
+- Windows: `%APPDATA%\Claude\claude_desktop_config.json`
+
+**For HTTP transport (with Docker):**
 
 ```json
 {
   "mcpServers": {
     "obsidian": {
       "command": "npx",
-      "args": ["mcp-remote", "http://localhost:9111/mcp"]
+      "args": ["-y", "mcp-remote", "http://localhost:9111/mcp"]
     }
   }
 }
 ```
 
-Or for stdio transport (direct, no Docker):
+**For stdio transport (direct, no Docker):**
 
 ```json
 {
@@ -127,51 +133,15 @@ Restart Claude Desktop after changes.
 
 ---
 
-### VS Code
+### Cursor
 
-#### With Continue Extension
+Cursor supports MCP servers with stdio, SSE, and HTTP transports.
 
-[Continue](https://continue.dev/) supports MCP servers. Add to your Continue config (`.continue/config.json`):
+**Config location:**
+- Global: `~/.cursor/mcp.json`
+- Project: `.cursor/mcp.json`
 
-```json
-{
-  "experimental": {
-    "modelContextProtocolServers": [
-      {
-        "transport": {
-          "type": "stdio",
-          "command": "node",
-          "args": ["/path/to/obsidian-mcp/dist/index.js"],
-          "env": {
-            "OBSIDIAN_VAULT_PATH": "/path/to/your/obsidian/vault"
-          }
-        }
-      }
-    ]
-  }
-}
-```
-
-For HTTP transport:
-
-```json
-{
-  "experimental": {
-    "modelContextProtocolServers": [
-      {
-        "transport": {
-          "type": "sse",
-          "url": "http://localhost:9111/mcp"
-        }
-      }
-    ]
-  }
-}
-```
-
-#### With Cline Extension
-
-[Cline](https://github.com/cline/cline) supports MCP. Add to Cline's MCP settings:
+**For stdio transport:**
 
 ```json
 {
@@ -186,19 +156,31 @@ For HTTP transport:
   }
 }
 ```
+
+**For HTTP transport:**
+
+```json
+{
+  "mcpServers": {
+    "obsidian": {
+      "url": "http://localhost:9111/mcp",
+      "transport": "sse"
+    }
+  }
+}
+```
+
+Or configure via UI: **File → Preferences → Cursor Settings → MCP**
+
+Documentation: [Cursor MCP Docs](https://docs.cursor.com/context/model-context-protocol)
 
 ---
 
-### JetBrains IDEs (WebStorm, IntelliJ, PyCharm, etc.)
+### Windsurf
 
-#### With AI Assistant Plugin
+Windsurf uses the same config format as Claude Desktop.
 
-JetBrains AI Assistant supports MCP servers. Configure in **Settings → Tools → AI Assistant → MCP Servers**:
-
-**For HTTP transport:**
-- URL: `http://localhost:9111/mcp`
-
-**For stdio transport**, add to your IDE's MCP configuration:
+**Config location:** `~/.codeium/windsurf/mcp_config.json`
 
 ```json
 {
@@ -213,19 +195,25 @@ JetBrains AI Assistant supports MCP servers. Configure in **Settings → Tools �
   }
 }
 ```
+
+Or configure via UI: **Windsurf Settings → Cascade → Plugins**
+
+Documentation: [Windsurf MCP Docs](https://docs.windsurf.com/windsurf/cascade/mcp)
 
 ---
 
 ### Zed
 
-Zed has built-in MCP support. Add to your Zed settings (`~/.config/zed/settings.json`):
+Zed has built-in MCP support but currently only supports stdio transport (not HTTP).
+
+**Config location:** `~/.config/zed/settings.json`
 
 ```json
 {
-  "language_models": {
-    "mcp_servers": {
-      "obsidian": {
-        "command": "node",
+  "context_servers": {
+    "obsidian": {
+      "command": {
+        "path": "node",
         "args": ["/path/to/obsidian-mcp/dist/index.js"],
         "env": {
           "OBSIDIAN_VAULT_PATH": "/path/to/your/obsidian/vault"
@@ -236,25 +224,56 @@ Zed has built-in MCP support. Add to your Zed settings (`~/.config/zed/settings.
 }
 ```
 
-For HTTP transport with Zed (if supported):
+To verify: Check the Agent Panel settings - a green indicator means the server is active.
 
-```json
-{
-  "language_models": {
-    "mcp_servers": {
-      "obsidian": {
-        "url": "http://localhost:9111/mcp"
-      }
-    }
-  }
-}
-```
+Documentation: [Zed MCP Docs](https://zed.dev/docs/ai/mcp)
 
 ---
 
-### Cursor
+### VS Code with Continue
 
-Cursor supports MCP servers. Add to your Cursor MCP config:
+[Continue](https://continue.dev/) supports MCP servers via YAML configuration files.
+
+**Config location:** Create `.continue/mcpServers/obsidian.yaml` in your workspace or home directory:
+
+**For stdio transport:**
+
+```yaml
+name: Obsidian MCP Server
+version: 1.0.0
+schema: v1
+mcpServers:
+  - name: obsidian
+    command: node
+    args:
+      - /path/to/obsidian-mcp/dist/index.js
+    env:
+      OBSIDIAN_VAULT_PATH: /path/to/your/obsidian/vault
+```
+
+**For HTTP transport:**
+
+```yaml
+name: Obsidian MCP Server
+version: 1.0.0
+schema: v1
+mcpServers:
+  - name: obsidian
+    type: streamable-http
+    url: http://localhost:9111/mcp
+```
+
+Documentation: [Continue MCP Docs](https://docs.continue.dev/customize/deep-dives/mcp)
+
+---
+
+### VS Code with Cline
+
+[Cline](https://github.com/cline/cline) supports both stdio and SSE transports.
+
+Click the **MCP Servers** icon in Cline's top navigation → **Configure** → **Advanced MCP Settings**
+
+**For stdio transport:**
 
 ```json
 {
@@ -270,25 +289,47 @@ Cursor supports MCP servers. Add to your Cursor MCP config:
 }
 ```
 
----
-
-### Windsurf
-
-Windsurf supports MCP. Add to your config:
+**For SSE/HTTP transport:**
 
 ```json
 {
   "mcpServers": {
     "obsidian": {
-      "command": "node",
-      "args": ["/path/to/obsidian-mcp/dist/index.js"],
-      "env": {
-        "OBSIDIAN_VAULT_PATH": "/path/to/your/obsidian/vault"
-      }
+      "url": "http://localhost:9111/mcp",
+      "transport": "sse"
     }
   }
 }
 ```
+
+Documentation: [Cline MCP Docs](https://docs.cline.bot/mcp/configuring-mcp-servers)
+
+---
+
+### JetBrains IDEs (IntelliJ, WebStorm, PyCharm, etc.)
+
+JetBrains AI Assistant supports MCP servers starting from version 2025.1.
+
+**Setup via UI:**
+1. Go to **Settings → Tools → AI Assistant → Model Context Protocol (MCP)**
+2. Click **+** to add a new server
+3. Configure the server
+
+**For stdio transport:**
+
+```json
+{
+  "command": "node",
+  "args": ["/path/to/obsidian-mcp/dist/index.js"],
+  "env": {
+    "OBSIDIAN_VAULT_PATH": "/path/to/your/obsidian/vault"
+  }
+}
+```
+
+> **Note:** MCP tools only work with "Codebase" mode enabled in the chat window.
+
+Documentation: [JetBrains MCP Docs](https://www.jetbrains.com/help/ai-assistant/mcp.html)
 
 ---
 
@@ -353,9 +394,23 @@ OBSIDIAN_VAULT_PATH=/path/to/vault node dist/index.js
 
 ## Available Tools
 
-### `write_session_report`
+| Tool | Description |
+|------|-------------|
+| `write_session_report` | Save coding session summaries with metadata |
+| `write_note` | Create or overwrite a note |
+| `append_to_note` | Append content to an existing note |
+| `append_to_daily_note` | Append to today's daily note |
+| `search_notes` | Search notes by content, tags, or folder |
+| `read_note` | Read a note's content and frontmatter |
+| `list_recent_notes` | List recently modified notes |
+| `find_backlinks` | Find notes linking to a specific note |
+| `create_todo` | Create a TODO item |
+| `link_notes` | Get suggestions for related notes |
 
-Write a comprehensive session report after completing work.
+### Tool Details
+
+<details>
+<summary><code>write_session_report</code></summary>
 
 ```typescript
 {
@@ -369,10 +424,10 @@ Write a comprehensive session report after completing work.
   folder?: string;         // Subfolder in Claude-Sessions
 }
 ```
+</details>
 
-### `write_note`
-
-Create or overwrite a note at a specific path.
+<details>
+<summary><code>write_note</code></summary>
 
 ```typescript
 {
@@ -383,34 +438,10 @@ Create or overwrite a note at a specific path.
   frontmatter?: object;    // Additional frontmatter
 }
 ```
+</details>
 
-### `append_to_note`
-
-Append content to an existing note.
-
-```typescript
-{
-  path: string;            // Note path (required)
-  content: string;         // Content to append (required)
-  add_timestamp?: boolean; // Add timestamp (default: true)
-}
-```
-
-### `append_to_daily_note`
-
-Append to today's daily note.
-
-```typescript
-{
-  content: string;         // Content (required)
-  section?: string;        // Section header (e.g., "## Claude Sessions")
-  daily_folder?: string;   // Folder for daily notes (default: "Daily Notes")
-}
-```
-
-### `search_notes`
-
-Search notes by content, tags, or folder.
+<details>
+<summary><code>search_notes</code></summary>
 
 ```typescript
 {
@@ -420,41 +451,10 @@ Search notes by content, tags, or folder.
   limit?: number;          // Max results (default: 20)
 }
 ```
+</details>
 
-### `read_note`
-
-Read a note's content and frontmatter.
-
-```typescript
-{
-  path: string;            // Note path (required)
-}
-```
-
-### `list_recent_notes`
-
-List recently modified notes.
-
-```typescript
-{
-  limit?: number;          // Number of notes (default: 20)
-  folder?: string;         // Limit to folder
-}
-```
-
-### `find_backlinks`
-
-Find notes linking to a specific note.
-
-```typescript
-{
-  note_name: string;       // Note name without .md (required)
-}
-```
-
-### `create_todo`
-
-Create a TODO item.
+<details>
+<summary><code>create_todo</code></summary>
 
 ```typescript
 {
@@ -466,18 +466,7 @@ Create a TODO item.
   todo_file?: string;      // Target file (default: "TODOs.md")
 }
 ```
-
-### `link_notes`
-
-Get suggestions for related notes.
-
-```typescript
-{
-  keywords: string[];      // Keywords to search (required)
-  content?: string;        // Content to analyze
-  limit?: number;          // Max suggestions (default: 10)
-}
-```
+</details>
 
 ---
 
@@ -536,7 +525,7 @@ docker compose logs -f
 
 ### "Server not initialized" error
 
-This usually means the MCP client has a stale session. Solutions:
+The MCP client has a stale session. Solutions:
 - **Claude Code**: Run `/mcp` to reconnect
 - **Claude Desktop**: Restart the app
 - **Docker**: Run `docker compose restart`
@@ -550,13 +539,18 @@ curl http://localhost:9111/health
 
 ### Permission denied writing notes
 
-If using Docker, ensure the vault is mounted with write access (`:rw` not `:ro`).
+If using Docker, ensure the vault is mounted with write access (`:rw` not `:ro`) in your `.env` file.
 
 ### MCP tools not appearing
 
-1. Check the server logs: `docker compose logs`
-2. Verify the configuration path is correct
+1. Check server logs: `docker compose logs`
+2. Verify configuration path is correct
 3. Restart your IDE/client
+4. For JetBrains: Ensure "Codebase" mode is enabled
+
+### Zed shows "Server not active"
+
+Zed doesn't support HTTP transport yet. Use stdio configuration instead.
 
 ---
 
