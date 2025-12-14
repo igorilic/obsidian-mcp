@@ -1,6 +1,6 @@
 # Obsidian MCP Server
 
-An MCP (Model Context Protocol) server for integrating Claude Code with your Obsidian vault. Automatically save session reports, manage TODOs, search notes, and more.
+An MCP (Model Context Protocol) server for integrating AI assistants with your Obsidian vault. Supports both stdio and HTTP/SSE transports for maximum compatibility.
 
 ## Features
 
@@ -10,28 +10,104 @@ An MCP (Model Context Protocol) server for integrating Claude Code with your Obs
 - **TODO Tracking**: Create and manage TODOs with priorities and due dates
 - **Backlink Discovery**: Find notes that link to a specific note
 - **Smart Linking**: Get suggestions for related notes based on keywords
+- **Dual Transport**: Supports both stdio (direct) and HTTP/SSE (networked) modes
 
-## Installation
+## Quick Start with Docker (Recommended)
 
-### 1. Clone or copy to your preferred location
+The easiest way to run the server is with Docker Compose:
 
 ```bash
-git clone <repo-url> ~/mcp-servers/obsidian-mcp
-# or just copy the folder
-cp -r obsidian-mcp ~/mcp-servers/
+# Clone the repository
+git clone https://github.com/igorilic/obsidian-mcp.git
+cd obsidian-mcp
+
+# Create your environment file
+cp .env.example .env
+
+# Edit .env and set your vault path
+# OBSIDIAN_VAULT_HOST_PATH=/path/to/your/obsidian/vault
+
+# Start the server
+docker compose up -d
+
+# Verify it's running
+curl http://localhost:9111/health
 ```
 
-### 2. Install dependencies and build
+The server will be available at `http://localhost:9111/mcp`.
+
+## Installation (Local)
+
+### Prerequisites
+
+- Node.js 18+
+- npm or pnpm
+
+### Steps
 
 ```bash
-cd ~/mcp-servers/obsidian-mcp
+git clone https://github.com/igorilic/obsidian-mcp.git
+cd obsidian-mcp
 npm install
 npm run build
 ```
 
-### 3. Configure Claude Code
+## Client Setup
 
-Add to your Claude Code MCP configuration (`~/.claude/claude_desktop_config.json` or similar):
+### Claude Code (CLI)
+
+Claude Code supports HTTP transport natively. Add to your global config at `~/.claude.json`:
+
+```json
+{
+  "mcpServers": {
+    "obsidian": {
+      "type": "http",
+      "url": "http://localhost:9111/mcp"
+    }
+  }
+}
+```
+
+Or for stdio transport (direct, no Docker):
+
+```json
+{
+  "mcpServers": {
+    "obsidian": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["/path/to/obsidian-mcp/dist/index.js"],
+      "env": {
+        "OBSIDIAN_VAULT_PATH": "/path/to/your/obsidian/vault"
+      }
+    }
+  }
+}
+```
+
+After adding, restart Claude Code or run `/mcp` to reconnect.
+
+---
+
+### Claude Desktop
+
+Claude Desktop only supports stdio transport, so we use `mcp-remote` as a bridge for HTTP servers.
+
+**Config location**: `~/Library/Application Support/Claude/claude_desktop_config.json` (macOS)
+
+```json
+{
+  "mcpServers": {
+    "obsidian": {
+      "command": "npx",
+      "args": ["mcp-remote", "http://localhost:9111/mcp"]
+    }
+  }
+}
+```
+
+Or for stdio transport (direct, no Docker):
 
 ```json
 {
@@ -47,23 +123,233 @@ Add to your Claude Code MCP configuration (`~/.claude/claude_desktop_config.json
 }
 ```
 
-Or for Docker-based setup:
+Restart Claude Desktop after changes.
+
+---
+
+### VS Code
+
+#### With Continue Extension
+
+[Continue](https://continue.dev/) supports MCP servers. Add to your Continue config (`.continue/config.json`):
+
+```json
+{
+  "experimental": {
+    "modelContextProtocolServers": [
+      {
+        "transport": {
+          "type": "stdio",
+          "command": "node",
+          "args": ["/path/to/obsidian-mcp/dist/index.js"],
+          "env": {
+            "OBSIDIAN_VAULT_PATH": "/path/to/your/obsidian/vault"
+          }
+        }
+      }
+    ]
+  }
+}
+```
+
+For HTTP transport:
+
+```json
+{
+  "experimental": {
+    "modelContextProtocolServers": [
+      {
+        "transport": {
+          "type": "sse",
+          "url": "http://localhost:9111/mcp"
+        }
+      }
+    ]
+  }
+}
+```
+
+#### With Cline Extension
+
+[Cline](https://github.com/cline/cline) supports MCP. Add to Cline's MCP settings:
 
 ```json
 {
   "mcpServers": {
     "obsidian": {
-      "command": "docker",
-      "args": [
-        "run", "-i", "--rm",
-        "-v", "/path/to/vault:/vault",
-        "-e", "OBSIDIAN_VAULT_PATH=/vault",
-        "obsidian-mcp"
-      ]
+      "command": "node",
+      "args": ["/path/to/obsidian-mcp/dist/index.js"],
+      "env": {
+        "OBSIDIAN_VAULT_PATH": "/path/to/your/obsidian/vault"
+      }
     }
   }
 }
 ```
+
+---
+
+### JetBrains IDEs (WebStorm, IntelliJ, PyCharm, etc.)
+
+#### With AI Assistant Plugin
+
+JetBrains AI Assistant supports MCP servers. Configure in **Settings → Tools → AI Assistant → MCP Servers**:
+
+**For HTTP transport:**
+- URL: `http://localhost:9111/mcp`
+
+**For stdio transport**, add to your IDE's MCP configuration:
+
+```json
+{
+  "mcpServers": {
+    "obsidian": {
+      "command": "node",
+      "args": ["/path/to/obsidian-mcp/dist/index.js"],
+      "env": {
+        "OBSIDIAN_VAULT_PATH": "/path/to/your/obsidian/vault"
+      }
+    }
+  }
+}
+```
+
+---
+
+### Zed
+
+Zed has built-in MCP support. Add to your Zed settings (`~/.config/zed/settings.json`):
+
+```json
+{
+  "language_models": {
+    "mcp_servers": {
+      "obsidian": {
+        "command": "node",
+        "args": ["/path/to/obsidian-mcp/dist/index.js"],
+        "env": {
+          "OBSIDIAN_VAULT_PATH": "/path/to/your/obsidian/vault"
+        }
+      }
+    }
+  }
+}
+```
+
+For HTTP transport with Zed (if supported):
+
+```json
+{
+  "language_models": {
+    "mcp_servers": {
+      "obsidian": {
+        "url": "http://localhost:9111/mcp"
+      }
+    }
+  }
+}
+```
+
+---
+
+### Cursor
+
+Cursor supports MCP servers. Add to your Cursor MCP config:
+
+```json
+{
+  "mcpServers": {
+    "obsidian": {
+      "command": "node",
+      "args": ["/path/to/obsidian-mcp/dist/index.js"],
+      "env": {
+        "OBSIDIAN_VAULT_PATH": "/path/to/your/obsidian/vault"
+      }
+    }
+  }
+}
+```
+
+---
+
+### Windsurf
+
+Windsurf supports MCP. Add to your config:
+
+```json
+{
+  "mcpServers": {
+    "obsidian": {
+      "command": "node",
+      "args": ["/path/to/obsidian-mcp/dist/index.js"],
+      "env": {
+        "OBSIDIAN_VAULT_PATH": "/path/to/your/obsidian/vault"
+      }
+    }
+  }
+}
+```
+
+---
+
+### Generic HTTP Client
+
+For any client supporting HTTP/SSE MCP transport:
+
+- **Endpoint**: `http://localhost:9111/mcp`
+- **Health check**: `http://localhost:9111/health`
+- **Protocol**: MCP over Streamable HTTP (SSE responses)
+- **Required headers**: `Accept: application/json, text/event-stream`
+
+Example initialization request:
+
+```bash
+curl -X POST http://localhost:9111/mcp \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -d '{
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "initialize",
+    "params": {
+      "protocolVersion": "2024-11-05",
+      "capabilities": {},
+      "clientInfo": {"name": "my-client", "version": "1.0.0"}
+    }
+  }'
+```
+
+---
+
+## Transport Modes
+
+### HTTP/SSE Transport (Default for Docker)
+
+Best for:
+- Multiple clients connecting simultaneously
+- Networked/remote access
+- Containerized deployments
+
+```bash
+# Using Docker
+docker compose up -d
+
+# Or manually
+MCP_TRANSPORT=http MCP_HTTP_PORT=3000 node dist/index.js
+```
+
+### Stdio Transport (Default for local)
+
+Best for:
+- Direct integration with IDEs
+- Single client usage
+- Lower latency
+
+```bash
+OBSIDIAN_VAULT_PATH=/path/to/vault node dist/index.js
+```
+
+---
 
 ## Available Tools
 
@@ -83,8 +369,6 @@ Write a comprehensive session report after completing work.
   folder?: string;         // Subfolder in Claude-Sessions
 }
 ```
-
-**Example prompt**: "Write a session report for the auth refactoring we just completed"
 
 ### `write_note`
 
@@ -195,6 +479,18 @@ Get suggestions for related notes.
 }
 ```
 
+---
+
+## Environment Variables
+
+| Variable | Description | Default |
+|----------|-------------|---------|
+| `OBSIDIAN_VAULT_PATH` | Path to Obsidian vault | Required |
+| `MCP_TRANSPORT` | Transport mode: `stdio` or `http` | `stdio` |
+| `MCP_HTTP_PORT` | HTTP server port (when using http transport) | `3000` |
+
+---
+
 ## Vault Structure
 
 The server creates/uses this structure:
@@ -210,70 +506,59 @@ Your Vault/
 └── TODOs.md                  # TODO items
 ```
 
-## Usage with Claude Code
-
-### Automatic Session Reports
-
-Add to your project's `CLAUDE.md`:
-
-```markdown
-## Session Management
-
-At the end of each significant task or when asked to wrap up:
-1. Use `write_session_report` to document what was accomplished
-2. Include all changed files in `files_changed`
-3. Add any follow-up tasks to `next_steps`
-4. Use appropriate tags for the project
-```
-
-### Example Prompts
-
-```
-"Save a session report - we finished implementing the OAuth flow"
-
-"Search my notes for anything about database migrations"
-
-"Add a TODO: Review PR #123 for security issues, high priority, due Friday"
-
-"Append today's standup notes to my daily note"
-
-"What notes link to my Architecture Decision Records?"
-```
+---
 
 ## Development
 
 ```bash
-# Watch mode for development
+# Watch mode
 npm run dev
 
-# Build for production
+# Build
 npm run build
 
-# Run directly
+# Run with stdio
 OBSIDIAN_VAULT_PATH=/path/to/vault npm start
+
+# Run with HTTP
+MCP_TRANSPORT=http npm start
+
+# Docker build
+docker compose build
+
+# Docker logs
+docker compose logs -f
 ```
 
-## Configuration
+---
 
-### Environment Variables
+## Troubleshooting
 
-| Variable | Description | Required |
-|----------|-------------|----------|
-| `OBSIDIAN_VAULT_PATH` | Absolute path to your Obsidian vault | Yes |
+### "Server not initialized" error
 
-### Customizing Folders
+This usually means the MCP client has a stale session. Solutions:
+- **Claude Code**: Run `/mcp` to reconnect
+- **Claude Desktop**: Restart the app
+- **Docker**: Run `docker compose restart`
 
-You can customize folder names by passing parameters:
-- `daily_folder` for daily notes location
-- `todo_file` for TODO file location  
-- `folder` for session report subfolders
+### Connection refused
 
-## Tips
+Ensure the server is running:
+```bash
+curl http://localhost:9111/health
+```
 
-1. **Project Organization**: Use the `project` parameter to organize session reports by project
-2. **Tags**: Use consistent tags across sessions for easy filtering in Obsidian
-3. **Daily Notes**: Configure your daily notes folder to match your existing Obsidian setup
-4. **Backlinks**: Session reports use `[[wikilinks]]` format for Obsidian compatibility
+### Permission denied writing notes
+
+If using Docker, ensure the vault is mounted with write access (`:rw` not `:ro`).
+
+### MCP tools not appearing
+
+1. Check the server logs: `docker compose logs`
+2. Verify the configuration path is correct
+3. Restart your IDE/client
+
+---
 
 ## License
 
