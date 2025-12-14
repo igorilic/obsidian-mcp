@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "obsidian": {
+      "command": "node",
+      "args": ["/Users/YOUR_USERNAME/mcp-servers/obsidian-mcp/dist/index.js"],
+      "env": {
+        "OBSIDIAN_VAULT_PATH": "/Users/YOUR_USERNAME/Documents/ObsidianVault"
+      }
+    }
+  }
+}
